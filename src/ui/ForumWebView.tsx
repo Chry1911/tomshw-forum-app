@@ -7,7 +7,7 @@
 // non risulta completata, l'utente può aprire la stessa pagina nel browser di sistema.
 import * as WebBrowser from 'expo-web-browser';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 import { BASE_URL } from '../data/config';
 import { openLink } from './links';
@@ -24,11 +24,17 @@ const INJECTED = `
   s.textContent = css;
   (document.head || document.documentElement).appendChild(s);
 
-  // Osserva soltanto se la verifica Turnstile del modulo si è completata.
+  // Osserva soltanto se una verifica Cloudflare si è completata. Due casi:
+  //  1. pagina di verifica a schermo intero ("Esecuzione della verifica di sicurezza"):
+  //     quando riesce, Cloudflare ricarica la pagina vera, quindi qui "risolta" non arriva mai;
+  //  2. widget Turnstile dentro il modulo di XenForo: risolta quando il campo risposta è pieno.
   var post = function (m) { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
+  var challengePage = !!(window._cf_chl_opt ||
+    document.querySelector('#challenge-form, #challenge-stage, #challenge-running, script[src*="/cdn-cgi/challenge-platform/"]'));
   var widget = document.querySelector('[data-xf-init~="turnstile"], .cf-turnstile');
-  if (!widget) { post({ type: 'turnstile', state: 'none' }); return; }
+  if (!challengePage && !widget) { post({ type: 'turnstile', state: 'none' }); return; }
   var solved = function () {
+    if (challengePage) return false;
     var i = document.querySelector('input[name="cf-turnstile-response"]');
     return !!(i && i.value);
   };
@@ -91,8 +97,19 @@ export function ForumWebView({
           currentUrl.current = nav.url;
           onNavigate?.(nav);
         }}
+        // Tutte le origini ammesse: la verifica Cloudflare usa riquadri about:srcdoc,
+        // blob: e data:, che la lista predefinita (solo http/https/about:blank) blocca,
+        // lasciandola ferma su "Verifica in corso". Il filtro vero è qui sotto.
+        originWhitelist={['*']}
         onShouldStartLoadWithRequest={(req) => {
-          if (!openThreadsNatively || req.isTopFrame === false) return true;
+          // Riquadri interni (verifica Cloudflare, editor, embed): sempre consentiti.
+          if (req.isTopFrame === false) return true;
+          // Schemi non web nella pagina principale (mailto:, tel:, app esterne): fuori dalla WebView.
+          if (!/^(https?|about|blob|data):/i.test(req.url)) {
+            Linking.openURL(req.url).catch(() => {});
+            return false;
+          }
+          if (!openThreadsNatively) return true;
           if (!req.url.startsWith(BASE_URL)) {
             if (/^https?:/.test(req.url)) {
               openLink(req.url);
