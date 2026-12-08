@@ -1,25 +1,44 @@
 {
   "expo": {
-    "name": "tomshw-forum",
+    "name": "Tom's HW Forum",
     "slug": "tomshw-forum",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "icon": "./assets/brand/tomshw-512.png",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FB0000",
+        "foregroundImage": "./assets/brand/hammer.png",
+        "monochromeImage": "./assets/brand/hammer.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/brand/tomshw-512.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-image",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/hammer.png",
+          "imageWidth": 140,
+          "resizeMode": "contain",
+          "backgroundColor": "#FB0000",
+          "dark": {
+            "image": "./assets/brand/hammer.png",
+            "backgroundColor": "#FB0000"
+          }
+        }
+      ]
+    ],
+    "scheme": "tomshwforum"
   }
 }
