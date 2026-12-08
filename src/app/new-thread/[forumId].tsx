@@ -14,6 +14,11 @@ export default function NewThreadScreen() {
   return (
     <ForumWebView
       url={urls.newThread(Number(forumId))}
+      // Discussione creata dal browser di sistema (verifica Cloudflare): ricarica la sezione.
+      onBrowserClosed={() => {
+        qc.invalidateQueries({ queryKey: ['forum', Number(forumId)] });
+        router.back();
+      }}
       onNavigate={(nav) => {
         if (done.current || nav.loading || !nav.url.startsWith(BASE_URL)) return;
         const m = nav.url.slice(BASE_URL.length).match(/^\/threads\/(?:[^/]*\.)?(\d+)\/?(?:[?#].*)?$/);

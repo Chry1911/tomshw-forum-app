@@ -1,13 +1,21 @@
 // WebView "ripulita" per le parti ibride (login, editor, messaggi privati, notifiche):
 // nasconde header, navigazione, footer e pubblicità del sito.
-import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { WebView, type WebViewNavigation } from 'react-native-webview';
+//
+// Verifica di sicurezza (Cloudflare Turnstile): i moduli di scrittura del forum la
+// includono. La WebView è configurata perché possa completarsi (storage, finestre,
+// cookie); non viene mai aggirata né compilata dall'app. Se dopo qualche secondo
+// non risulta completata, l'utente può aprire la stessa pagina nel browser di sistema.
+import * as WebBrowser from 'expo-web-browser';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 import { BASE_URL } from '../data/config';
 import { openLink } from './links';
 import { useTheme } from './theme';
 
-const HIDE_CHROME = `
+const TURNSTILE_GRACE_MS = 12_000;
+
+const INJECTED = `
 (function () {
   var css = '.p-header, .p-navSticky, .p-nav, .p-sectionLinks, .p-breadcrumbs, .p-footer,' +
     ' .customads, .p-title-pageAction, .u-bottomFixer, .p-staffBar { display: none !important; }' +
@@ -15,6 +23,21 @@ const HIDE_CHROME = `
   var s = document.createElement('style');
   s.textContent = css;
   (document.head || document.documentElement).appendChild(s);
+
+  // Osserva soltanto se la verifica Turnstile del modulo si è completata.
+  var post = function (m) { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
+  var widget = document.querySelector('[data-xf-init~="turnstile"], .cf-turnstile');
+  if (!widget) { post({ type: 'turnstile', state: 'none' }); return; }
+  var solved = function () {
+    var i = document.querySelector('input[name="cf-turnstile-response"]');
+    return !!(i && i.value);
+  };
+  var started = Date.now();
+  var timer = setInterval(function () {
+    if (solved()) { clearInterval(timer); post({ type: 'turnstile', state: 'solved' }); }
+    else if (Date.now() - started > ${TURNSTILE_GRACE_MS}) { clearInterval(timer); post({ type: 'turnstile', state: 'stuck' }); }
+  }, 1000);
+  post({ type: 'turnstile', state: 'pending' });
 })();
 true;
 `;
@@ -23,25 +46,51 @@ true;
 // (non /reply, /post-thread, /watch... che sono azioni da completare nella WebView).
 const THREAD_PAGE = /^\/threads\/(?:[^/]*\.)?\d+\/?(?:page-\d+|post-\d+|latest|unread)?\/?(?:[?#].*)?$/;
 
+type TurnstileState = 'none' | 'pending' | 'solved' | 'stuck';
+
 export function ForumWebView({
   url,
   onNavigate,
   openThreadsNatively,
+  onBrowserClosed,
 }: {
   url: string;
   onNavigate?: (nav: WebViewNavigation) => void;
   /** Se true, i link alle discussioni aprono le schermate native e i link esterni il browser. */
   openThreadsNatively?: boolean;
+  /** Chiamata quando l'utente torna dal browser di sistema (es. per ricaricare i dati). */
+  onBrowserClosed?: () => void;
 }) {
   const t = useTheme();
   const [loading, setLoading] = useState(true);
+  const [turnstile, setTurnstile] = useState<TurnstileState>('none');
+  const currentUrl = useRef(url);
+
+  const onMessage = (e: WebViewMessageEvent) => {
+    try {
+      const m = JSON.parse(e.nativeEvent.data);
+      if (m.type === 'turnstile') setTurnstile(m.state);
+    } catch {
+      // messaggi della pagina che non ci riguardano
+    }
+  };
+
+  const openInBrowser = async () => {
+    await WebBrowser.openBrowserAsync(currentUrl.current);
+    onBrowserClosed?.();
+  };
+
   return (
     <View style={styles.flex}>
       <WebView
         source={{ uri: url }}
         style={[styles.flex, { backgroundColor: t.bg }]}
-        injectedJavaScript={HIDE_CHROME}
-        onNavigationStateChange={onNavigate}
+        injectedJavaScript={INJECTED}
+        onMessage={onMessage}
+        onNavigationStateChange={(nav) => {
+          currentUrl.current = nav.url;
+          onNavigate?.(nav);
+        }}
         onShouldStartLoadWithRequest={(req) => {
           if (!openThreadsNatively || req.isTopFrame === false) return true;
           if (!req.url.startsWith(BASE_URL)) {
@@ -58,13 +107,41 @@ export function ForumWebView({
           }
           return true;
         }}
-        onLoadStart={() => setLoading(true)}
+        onLoadStart={() => {
+          setLoading(true);
+          setTurnstile('none');
+        }}
         onLoadEnd={() => setLoading(false)}
         // Stesso archivio cookie della WebView nascosta: il login vale per tutta l'app.
         sharedCookiesEnabled
         thirdPartyCookiesEnabled
+        // Necessari perché la verifica Turnstile possa girare come in un browser.
+        domStorageEnabled
+        javaScriptEnabled
+        javaScriptCanOpenWindowsAutomatically
+        setSupportMultipleWindows={false}
+        // In sviluppo: ispezionabile da chrome://inspect (Android) o Safari (iOS).
+        webviewDebuggingEnabled={__DEV__}
       />
       {loading ? <ActivityIndicator style={styles.spinner} color={t.accent} /> : null}
+      {turnstile === 'stuck' ? (
+        <View style={[styles.banner, { backgroundColor: t.card, borderColor: t.border }]}>
+          <Text style={[styles.bannerTitle, { color: t.text }]}>La verifica di sicurezza non si completa?</Text>
+          <Text style={[styles.bannerText, { color: t.muted }]}>
+            Cloudflare a volte non riesce a verificare l&apos;app. Apri questa pagina nel browser:
+            lì la verifica funziona normalmente. Se non sei già connesso al forum nel browser,
+            dovrai accedere anche lì.
+          </Text>
+          <View style={styles.bannerRow}>
+            <Pressable onPress={() => setTurnstile('pending')} hitSlop={8}>
+              <Text style={[styles.bannerLink, { color: t.muted }]}>Riprovo qui</Text>
+            </Pressable>
+            <Pressable onPress={openInBrowser} style={[styles.bannerBtn, { backgroundColor: t.accent }]}>
+              <Text style={styles.bannerBtnText}>Apri nel browser</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -72,4 +149,25 @@ export function ForumWebView({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   spinner: { position: 'absolute', top: 20, alignSelf: 'center' },
+  banner: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 24,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 6,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  bannerTitle: { fontSize: 15, fontWeight: '800' },
+  bannerText: { fontSize: 13, lineHeight: 18 },
+  bannerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 16, marginTop: 6 },
+  bannerLink: { fontWeight: '700' },
+  bannerBtn: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 9 },
+  bannerBtnText: { color: '#fff', fontWeight: '800' },
 });

@@ -14,6 +14,11 @@ export default function ReplyScreen() {
   return (
     <ForumWebView
       url={urls.reply(Number(id))}
+      // Risposta pubblicata dal browser di sistema (verifica Cloudflare): ricarica e chiudi.
+      onBrowserClosed={() => {
+        qc.invalidateQueries({ queryKey: ['thread', Number(id)] });
+        router.back();
+      }}
       onNavigate={(nav) => {
         if (done.current || nav.loading || nav.url.includes('/reply')) return;
         if (!/\/(threads|posts)\//.test(nav.url)) return;
