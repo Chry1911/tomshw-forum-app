@@ -7,7 +7,10 @@
 //   getThread  -> GET /api/threads/{id}/posts?page=N
 //                 Post.body: convertire post.message (BBCode) in RichNode[] con un
 //                 piccolo parser BBCode, oppure message_parsed (HTML) con un parser HTML.
-//   getSession -> GET /api/me
+//   getSession -> GET /api/me   (refreshSession idem; logout: revoca del token OAuth)
+//   nuove discussioni -> POST /api/threads { node_id, title, message }
+//   messaggi privati  -> GET/POST /api/conversations, /api/conversation-messages
+//   notifiche         -> GET /api/alerts
 //   risposta   -> POST /api/posts  { thread_id, message }  (rende inutile la WebView)
 //
 // Autenticazione: header XF-Api-Key. Con una "user key" serve XF-Api-User;
@@ -33,6 +36,8 @@ export const apiSource: ForumDataSource = {
   getIndex: async () => todo('getIndex'),
   getForum: async () => todo('getForum'),
   getThread: async () => todo('getThread'),
+  refreshSession: async () => todo('refreshSession'),
+  logout: async () => todo('logout'),
   async getSession() {
     const me = await api<{ me?: { username: string; avatar_urls?: Record<string, string> } }>('/me');
     return { loggedIn: !!me.me, username: me.me?.username, avatar: me.me?.avatar_urls?.m };

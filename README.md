@@ -36,6 +36,9 @@ Su Windows, se PowerShell blocca gli script, usa `npm.cmd` e `npx.cmd`.
 | Recupero dati | WebView **nascosta** che scarica le pagine e le converte in JSON | `src/data/scrape/bridge.tsx`, `extractor.ts` |
 | Login | Pagina di login vera di XenForo in WebView | `src/app/login.tsx` |
 | Risposta | Editor vero di XenForo in WebView | `src/app/reply/[id].tsx` |
+| Nuova discussione | Modulo vero di XenForo (prefisso, titolo, editor, allegati); a fine invio si apre la discussione nativa | `src/app/new-thread/[forumId].tsx` |
+| Account, logout | Schermata nativa con contatori di notifiche e messaggi; logout con il token CSRF | `src/app/account.tsx` |
+| Messaggi privati, notifiche, impostazioni | Pagine del forum in WebView; i link alle discussioni aprono le schermate native | `src/app/hybrid/[page].tsx` |
 
 Perché una WebView nascosta e non `fetch`: il forum è dietro Cloudflare e blocca
 i client HTTP non-browser (il `fetch` di React Native riceve 403). Una WebView è un
@@ -55,7 +58,9 @@ Quando arriva la chiave API:
 
 1. implementa `src/data/api/index.ts` (la mappatura sugli endpoint è nei commenti);
 2. imposta `DATA_SOURCE = 'api'` in `src/data/index.ts`: la WebView nascosta sparisce;
-3. sostituisci login e risposta con schermate native (OAuth2 di XF 2.3 e `POST /api/posts`).
+3. sostituisci le parti in WebView con schermate native: login (OAuth2 di XF 2.3),
+   risposta (`POST /api/posts`), nuova discussione (`POST /api/threads`),
+   messaggi privati (`/api/conversations`) e notifiche (`/api/alerts`).
 
 La chiave "super user" non va mai messa nell'app: serve OAuth2 oppure un piccolo backend.
 
@@ -71,7 +76,8 @@ await __xfx.load('1', 'thread', '/threads/1234745/', 1)
 ## Limiti noti del prototipo
 
 - Se il forum cambia tema o markup, va aggiornato `extractor.ts` (un solo file).
-- Niente notifiche, messaggi privati, reazioni, logout o ricerca (con l'API sono semplici).
+- Messaggi privati e notifiche sono pagine del sito in WebView, non schermate native.
+- Niente reazioni, ricerca o profili utente nativi (con l'API sono semplici).
 - Gli allegati fuori dal corpo del messaggio (`.message-attachments`) non vengono ancora mostrati.
 - La prima richiesta attende il caricamento della WebView nascosta (~1 s).
 

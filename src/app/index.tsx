@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
-import { RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { forum } from '../data';
 import { Avatar, ErrorView, Loading } from '../ui/common';
 import { ForumRow } from '../ui/ForumRow';
@@ -32,11 +32,17 @@ export default function IndexScreen() {
     </View>
   );
 
+  const unread = (session.data?.unreadAlerts ?? 0) + (session.data?.unreadConversations ?? 0);
   const headerRight = () =>
     session.data?.loggedIn ? (
-      <View style={styles.user}>
-        <Avatar uri={session.data.avatar} name={session.data.username ?? '?'} size={30} />
-      </View>
+      <Pressable onPress={() => router.push('/account')} hitSlop={8} style={styles.user}>
+        <Avatar uri={session.data.avatar} name={session.data.username ?? '?'} size={32} />
+        {unread ? (
+          <View style={[styles.dot, { backgroundColor: t.accent, borderColor: t.header }]}>
+            <Text style={styles.dotText}>{unread > 9 ? '9+' : unread}</Text>
+          </View>
+        ) : null}
+      </Pressable>
     ) : (
       <HeaderButton label="Accedi" filled onPress={() => router.push('/login')} />
     );
@@ -90,6 +96,19 @@ const styles = StyleSheet.create({
   brandTop: { fontSize: 9.5, fontWeight: '800', letterSpacing: 1.2 },
   brandName: { fontSize: 19, fontWeight: '800', marginTop: -2 },
   user: { paddingHorizontal: 4 },
+  dot: {
+    position: 'absolute',
+    top: -4,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotText: { color: '#fff', fontSize: 9.5, fontWeight: '900' },
   content: { paddingBottom: 32 },
   section: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 8, gap: 2 },
   sectionTitle: { fontSize: 20, fontWeight: '800' },

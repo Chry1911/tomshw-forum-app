@@ -9,6 +9,8 @@ import { HeaderButton, HeaderButtons } from '../../ui/HeaderButton';
 import { PostCard } from '../../ui/PostCard';
 import { useReading } from '../../ui/reading';
 import { useTheme } from '../../ui/theme';
+import { Fab } from '../../ui/Fab';
+import { useSession } from '../../ui/useSession';
 
 type Row = { kind: 'post'; post: Post } | { kind: 'page'; page: number; total: number };
 
@@ -16,6 +18,7 @@ export default function ThreadScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { scale, cycleScale } = useReading();
+  const session = useSession();
   const params = useLocalSearchParams<{ id: string; title?: string; page?: string; author?: string }>();
   const threadId = Number(params.id);
   const startPage = Math.max(1, Number(params.page) || 1);
@@ -139,15 +142,12 @@ export default function ThreadScreen() {
         />
       )}
       {last?.canReply ? (
-        <Pressable
+        <Fab
+          label="✎  Rispondi"
           onPress={() => router.push({ pathname: '/reply/[id]', params: { id: String(threadId) } })}
-          style={({ pressed }) => [
-            styles.fab,
-            { backgroundColor: t.accent, bottom: insets.bottom + 20, opacity: pressed ? 0.85 : 1 },
-          ]}
-        >
-          <Text style={styles.fabText}>✎  Rispondi</Text>
-        </Pressable>
+        />
+      ) : last && !session.data?.loggedIn ? (
+        <Fab label="Accedi per rispondere" secondary onPress={() => router.push('/login')} />
       ) : null}
     </>
   );
@@ -166,17 +166,4 @@ const styles = StyleSheet.create({
   endBox: { alignItems: 'center', gap: 8, paddingTop: 28 },
   endDot: { width: 6, height: 6, borderRadius: 3 },
   end: { fontSize: 12.5 },
-  fab: {
-    position: 'absolute',
-    right: 18,
-    paddingHorizontal: 22,
-    paddingVertical: 15,
-    borderRadius: 30,
-    elevation: 6,
-    shadowColor: '#FB0000',
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  fabText: { color: '#fff', fontWeight: '800', fontSize: 15 },
 });

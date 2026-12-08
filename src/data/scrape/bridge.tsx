@@ -8,7 +8,7 @@ import { BASE_URL } from '../config';
 import type { Session } from '../types';
 import { EXTRACTOR_SOURCE } from './extractor';
 
-export type PageKind = 'index' | 'forum' | 'thread';
+export type PageKind = 'index' | 'forum' | 'thread' | 'session';
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
 

@@ -41,6 +41,8 @@ export default function RootLayout() {
           <Stack.Screen name="index" />
           <Stack.Screen name="login" options={{ presentation: 'modal', title: 'Accedi' }} />
           <Stack.Screen name="reply/[id]" options={{ presentation: 'modal', title: 'Rispondi' }} />
+          <Stack.Screen name="new-thread/[forumId]" options={{ presentation: 'modal', title: 'Nuova discussione' }} />
+          <Stack.Screen name="account" options={{ title: 'Account' }} />
         </Stack>
         {DATA_SOURCE === 'scrape' ? <ScrapeBridge /> : null}
         <AnimatedSplash />

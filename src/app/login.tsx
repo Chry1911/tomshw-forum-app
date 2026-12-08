@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef } from 'react';
+import { forum } from '../data';
 import { urls } from '../data/config';
 import { ForumWebView } from '../ui/ForumWebView';
 import { SESSION_KEY } from '../ui/useSession';
@@ -17,8 +18,12 @@ export default function LoginScreen() {
       onNavigate={(nav) => {
         if (done.current || nav.loading || nav.url.includes('/login')) return;
         done.current = true;
-        qc.removeQueries({ queryKey: SESSION_KEY });
-        qc.invalidateQueries();
+        // Rilegge subito la sessione: quella in memoria è ancora quella da ospite.
+        forum
+          .refreshSession()
+          .then((s) => qc.setQueryData(SESSION_KEY, s))
+          .catch(() => {})
+          .finally(() => qc.invalidateQueries());
         router.back();
       }}
     />

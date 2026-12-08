@@ -1,17 +1,20 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { forum, type ThreadSummary } from '../../data';
 import { ErrorView, Loading } from '../../ui/common';
+import { Fab } from '../../ui/Fab';
 import { ForumRow } from '../../ui/ForumRow';
 import { ThreadRow } from '../../ui/ThreadRow';
 import { useTheme } from '../../ui/theme';
+import { useSession } from '../../ui/useSession';
 
 export default function ForumScreen() {
   const t = useTheme();
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const forumId = Number(id);
+  const session = useSession();
 
   const q = useInfiniteQuery({
     queryKey: ['forum', forumId],
@@ -77,7 +80,9 @@ export default function ForumScreen() {
           removeClippedSubviews={false}
           onEndReachedThreshold={0.6}
           ListFooterComponent={
-            q.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={t.accent} /> : undefined
+            <View style={{ paddingBottom: 100 }}>
+              {q.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={t.accent} /> : null}
+            </View>
           }
           refreshControl={
             <RefreshControl
@@ -89,6 +94,14 @@ export default function ForumScreen() {
           }
         />
       )}
+      {first?.canPost ? (
+        <Fab
+          label="＋  Nuova discussione"
+          onPress={() => router.push({ pathname: '/new-thread/[forumId]', params: { forumId: String(forumId) } })}
+        />
+      ) : first && !session.data?.loggedIn ? (
+        <Fab label="Accedi per scrivere" secondary onPress={() => router.push('/login')} />
+      ) : null}
     </>
   );
 }

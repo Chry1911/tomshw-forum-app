@@ -50,6 +50,7 @@ export type Paged<T> = {
 export type ForumPage = Paged<ThreadSummary> & {
   title: string;
   subforums: ForumNode[];
+  canPost: boolean; // l'utente può aprire nuove discussioni in questa sezione
 };
 
 /** Contenuto di un messaggio, già semplificato: niente HTML da interpretare nell'app. */
@@ -90,6 +91,9 @@ export type Session = {
   loggedIn: boolean;
   username?: string;
   avatar?: string;
+  csrf?: string;
+  unreadConversations?: number;
+  unreadAlerts?: number;
 };
 
 export interface ForumDataSource {
@@ -97,4 +101,7 @@ export interface ForumDataSource {
   getForum(forumId: number, page: number): Promise<ForumPage>;
   getThread(threadId: number, page: number): Promise<ThreadPage>;
   getSession(): Promise<Session>;
+  /** Rilegge lo stato di login e i contatori (notifiche, messaggi). */
+  refreshSession(): Promise<Session>;
+  logout(): Promise<Session>;
 }

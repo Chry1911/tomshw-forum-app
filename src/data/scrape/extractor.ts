@@ -117,6 +117,8 @@ export const EXTRACTOR_SOURCE = String.raw`
     r.title = txt(q(doc, 'h1.p-title-value')) || '';
     r.subforums = compact(qa(doc, '.node--forum').map(node));
     r.items = compact(qa(doc, '.structItem--thread').map(threadItem));
+    // Il pulsante "Crea discussione" compare anche agli ospiti: conta solo da loggati.
+    r.canPost = !!q(doc, 'a[href$="/post-thread"]') && session(doc).loggedIn;
     return r;
   }
 
@@ -212,10 +214,23 @@ export const EXTRACTOR_SOURCE = String.raw`
     var logged = html.getAttribute('data-logged-in') === 'true';
     if (!logged) return { loggedIn: false };
     var u = q(doc, '.p-navgroup-link--user');
-    return { loggedIn: true, username: txt(q(u, '.p-navgroup-linkText')), avatar: avatar(u) };
+    var badge = function (sel) {
+      var el = q(doc, sel);
+      return el ? Number(el.getAttribute('data-badge')) || 0 : 0;
+    };
+    return {
+      loggedIn: true,
+      username: txt(q(u, '.p-navgroup-linkText')),
+      avatar: avatar(u),
+      // Token CSRF della sessione: serve per il logout (/logout/?t=...).
+      csrf: html.getAttribute('data-csrf') || undefined,
+      unreadConversations: badge('.p-navgroup-link--conversations'),
+      unreadAlerts: badge('.p-navgroup-link--alerts')
+    };
   }
 
-  var parsers = { index: index, forum: forum, thread: thread };
+  // 'session': scarica una pagina e restituisce solo lo stato di login (usato per il logout).
+  var parsers = { index: index, forum: forum, thread: thread, session: session };
   var send = function (msg) {
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg));
     return msg;
